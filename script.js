@@ -404,8 +404,8 @@ function addItem(item) {
     return putItem(item);
 }
 
-// noinspection JSUnusedGlobalSymbols
 // Оновлює наявний пункт маршруту в IndexedDB (put із тим самим id не створює дубліката)
+// noinspection JSUnusedGlobalSymbols,JSUnusedLocalSymbols
 function updateItem(item) {
     return putItem(item);
 }
@@ -472,10 +472,11 @@ function renderStops(list) {
         empty.classList.add('stops-empty');
         empty.textContent = 'Пунктів маршруту ще немає. Додайте перший.';
         stopsList.append(empty);
+        startRouteAnimation([]);
         return;
     }
 
-    const sorted = [...list].sort((a, b) => a.dateFrom.localeCompare(b.dateFrom));
+    const sorted = getSortedStops(list);
 
     sorted.forEach(stop => {
         const card = document.createElement('article');
@@ -510,6 +511,8 @@ function renderStops(list) {
         card.append(info, deleteButton);
         stopsList.append(card);
     });
+
+    startRouteAnimation(sorted);
 }
 
 // Перевіряє, що дата завершення не раніша за дату початку, і виставляє власне повідомлення валідації
@@ -603,6 +606,217 @@ stopsList.addEventListener('click', async event => {
         console.error(error);
         showStopsMessage('Не вдалося видалити пункт маршруту. Спробуйте ще раз.', true);
     }
+});
+
+const ROUTE_SEGMENT_MS = 900;
+const ROUTE_PADDING = 70;
+const ROUTE_COLORS = {
+    background: '#eaf6fb',
+    grid: '#b8d4e0',
+    line: '#0f766e',
+    point: '#0b4f6c',
+    start: '#1e7b4f',
+    finish: '#c2410c',
+    text: '#12303f',
+    white: '#ffffff'
+};
+
+const routeCanvas = document.querySelector('#route-canvas');
+const routeCtx = routeCanvas.getContext('2d');
+const routeReplayButton = document.querySelector('#route-replay-button');
+
+let routePoints = [];
+let routeStartTime = null;
+let routeAnimationId = null;
+
+// Повертає копію пунктів маршруту, відсортовану за датою початку (порядок відвідування)
+function getSortedStops(list) {
+    return [...list].sort((a, b) => a.dateFrom.localeCompare(b.dateFrom));
+}
+
+// Обчислює стабільне число від 0 до 1 за текстом, щоб точка міста завжди мала те саме положення на карті
+function hashToUnit(text) {
+    let hash = 0;
+
+    for (const char of text) {
+        hash = (hash * 31 + char.codePointAt(0)) % 100000;
+    }
+
+    return hash / 100000;
+}
+
+// Перетворює впорядковані пункти маршруту на точки Canvas: x розподіляється за порядком відвідування, y залежить від назви міста
+function calcRoutePoints(sortedList) {
+    const count = sortedList.length;
+    const usableWidth = routeCanvas.width - 2 * ROUTE_PADDING;
+    const usableHeight = routeCanvas.height - 2 * ROUTE_PADDING;
+
+    return sortedList.map((stop, index) => ({
+        stop,
+        x: count === 1 ? routeCanvas.width / 2 : ROUTE_PADDING + (index * usableWidth) / (count - 1),
+        y: ROUTE_PADDING + hashToUnit(`${stop.city}|${stop.country}`) * usableHeight
+    }));
+}
+
+// Малює фон карти: суцільний колір і сітку з точок
+function drawRouteBackground() {
+    routeCtx.fillStyle = ROUTE_COLORS.background;
+    routeCtx.fillRect(0, 0, routeCanvas.width, routeCanvas.height);
+
+    routeCtx.fillStyle = ROUTE_COLORS.grid;
+
+    for (let x = 20; x < routeCanvas.width; x += 40) {
+        for (let y = 20; y < routeCanvas.height; y += 40) {
+            routeCtx.fillRect(x, y, 2, 2);
+        }
+    }
+}
+
+// Малює підпис міста біля точки: над точкою для парних пунктів і під нею для непарних, із білим контуром для читабельності
+function drawStopLabel(point, index) {
+    const isAbove = index % 2 === 0;
+
+    routeCtx.font = '600 14px "Open Sans", system-ui, sans-serif';
+    routeCtx.textAlign = 'center';
+    routeCtx.textBaseline = isAbove ? 'bottom' : 'top';
+
+    const textWidth = routeCtx.measureText(point.stop.city).width;
+    const labelX = Math.min(Math.max(point.x, textWidth / 2 + 8), routeCanvas.width - textWidth / 2 - 8);
+    const labelY = isAbove ? point.y - 20 : point.y + 20;
+
+    routeCtx.lineWidth = 4;
+    routeCtx.strokeStyle = ROUTE_COLORS.white;
+    routeCtx.strokeText(point.stop.city, labelX, labelY);
+
+    routeCtx.fillStyle = ROUTE_COLORS.text;
+    routeCtx.fillText(point.stop.city, labelX, labelY);
+}
+
+// Малює один кадр: очищає Canvas, фон, частину лінії маршруту до поточного прогресу, точки з номерами й рухомий маркер
+function drawRouteFrame(points, progress) {
+    routeCtx.clearRect(0, 0, routeCanvas.width, routeCanvas.height);
+    drawRouteBackground();
+
+    if (points.length === 0) {
+        routeCtx.fillStyle = ROUTE_COLORS.text;
+        routeCtx.font = '600 16px "Open Sans", system-ui, sans-serif';
+        routeCtx.textAlign = 'center';
+        routeCtx.textBaseline = 'middle';
+        routeCtx.fillText('Додайте пункти маршруту, щоб побачити карту', routeCanvas.width / 2, routeCanvas.height / 2);
+        return;
+    }
+
+    const lastIndex = Math.min(Math.floor(progress), points.length - 1);
+    const fraction = progress - lastIndex;
+    let head = points[lastIndex];
+
+    if (lastIndex < points.length - 1) {
+        const next = points[lastIndex + 1];
+        head = {
+            x: head.x + (next.x - head.x) * fraction,
+            y: head.y + (next.y - head.y) * fraction
+        };
+    }
+
+    if (points.length > 1) {
+        routeCtx.beginPath();
+        routeCtx.moveTo(points[0].x, points[0].y);
+
+        for (let i = 1; i <= lastIndex; i++) {
+            routeCtx.lineTo(points[i].x, points[i].y);
+        }
+
+        routeCtx.lineTo(head.x, head.y);
+        routeCtx.lineWidth = 4;
+        routeCtx.lineCap = 'round';
+        routeCtx.lineJoin = 'round';
+        routeCtx.strokeStyle = ROUTE_COLORS.line;
+        routeCtx.stroke();
+    }
+
+    points.forEach((point, index) => {
+        const reached = index <= lastIndex;
+        let color = ROUTE_COLORS.point;
+
+        if (index === 0) {
+            color = ROUTE_COLORS.start;
+        } else if (index === points.length - 1) {
+            color = ROUTE_COLORS.finish;
+        }
+
+        routeCtx.beginPath();
+        routeCtx.arc(point.x, point.y, reached ? 13 : 8, 0, Math.PI * 2);
+        routeCtx.fillStyle = reached ? color : ROUTE_COLORS.white;
+        routeCtx.fill();
+        routeCtx.lineWidth = 3;
+        routeCtx.strokeStyle = reached ? ROUTE_COLORS.white : ROUTE_COLORS.line;
+        routeCtx.stroke();
+
+        if (reached) {
+            routeCtx.fillStyle = ROUTE_COLORS.white;
+            routeCtx.font = '700 13px "Open Sans", system-ui, sans-serif';
+            routeCtx.textAlign = 'center';
+            routeCtx.textBaseline = 'middle';
+            routeCtx.fillText(String(index + 1), point.x, point.y + 1);
+            drawStopLabel(point, index);
+        }
+    });
+
+    if (progress < points.length - 1) {
+        routeCtx.save();
+        routeCtx.translate(head.x, head.y);
+        routeCtx.beginPath();
+        routeCtx.arc(0, 0, 14 + 3 * Math.sin(progress * 12), 0, Math.PI * 2);
+        routeCtx.lineWidth = 3;
+        routeCtx.strokeStyle = ROUTE_COLORS.finish;
+        routeCtx.stroke();
+        routeCtx.restore();
+    }
+}
+
+// Крок циклу анімації: оновлює прогрес за часом, малює кадр і планує наступний, поки маршрут не пройдено повністю
+function animateRoute(timestamp) {
+    if (routeStartTime === null) {
+        routeStartTime = timestamp;
+    }
+
+    const segments = routePoints.length - 1;
+    const progress = Math.min((timestamp - routeStartTime) / ROUTE_SEGMENT_MS, segments);
+
+    drawRouteFrame(routePoints, progress);
+
+    if (progress < segments) {
+        routeAnimationId = requestAnimationFrame(animateRoute);
+    } else {
+        routeAnimationId = null;
+    }
+}
+
+// Запускає анімацію маршруту для переданих пунктів: зупиняє попередній цикл, перераховує точки й починає малювання заново
+function startRouteAnimation(sortedList) {
+    if (routeCtx === null) {
+        return;
+    }
+
+    if (routeAnimationId !== null) {
+        cancelAnimationFrame(routeAnimationId);
+        routeAnimationId = null;
+    }
+
+    routePoints = calcRoutePoints(sortedList);
+    routeStartTime = null;
+
+    if (routePoints.length < 2) {
+        drawRouteFrame(routePoints, 0);
+        return;
+    }
+
+    routeAnimationId = requestAnimationFrame(animateRoute);
+}
+
+// Обробник кнопки «Програти маршрут»: запускає анімацію наново для поточних пунктів
+routeReplayButton.addEventListener('click', () => {
+    startRouteAnimation(getSortedStops(stops));
 });
 
 void initStops();
