@@ -814,7 +814,7 @@ function startRouteAnimation(sortedList) {
     routeAnimationId = requestAnimationFrame(animateRoute);
 }
 
-// Обробник кнопки «Програти маршрут»: запускає анімацію наново для поточних пунктів
+// Обробник кнопки «Прокласти маршрут»: запускає анімацію наново для поточних пунктів
 routeReplayButton.addEventListener('click', () => {
     startRouteAnimation(getSortedStops(stops));
 });
