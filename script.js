@@ -1,6 +1,92 @@
-// Обрано Vue 3: простіший шаблонний синтаксис, не потрібні JSX і Babel, сторінка завантажується швидше
+// Обрано Vue 3 (простіший шаблонний синтаксис, не потрібні JSX і Babel) та hash-based маршрутизацію: вона працює на GitHub Pages без налаштування сервера
 
 console.log('script.js підключено');
+
+const TRIPS_LS_KEY = 'tripPlannerTrips';
+const DEFAULT_TRIP_ID = 1;
+
+const STATUS_LABELS = {
+    completed: { icon: '✔', text: 'Завершено' },
+    planned: { icon: '✈', text: 'Заплановано' },
+    ongoing: { icon: '●', text: 'Триває' }
+};
+
+const STOPS_LS_KEY = 'tripStops';
+const STOPS_MIGRATED_KEY = 'tripStopsMigrated';
+const DB_NAME = 'TripPlannerDB';
+const DB_VERSION = 1;
+const STORE_NAME = 'tripStops';
+
+const pageContainer = document.querySelector('#page');
+
+let currentApp = null;
+let currentTripId = null;
+
+// Повертає початковий набір подорожей, який використовується під час першого запуску
+function getDefaultTrips() {
+    return [
+        {
+            id: 1,
+            destination: 'Лісабон, Португалія',
+            days: 8,
+            budget: 810,
+            dates: '12–19 червня 2026',
+            status: 'completed',
+            image: 'assets/img/lisbon.svg',
+            imageAlt: 'Краєвид на місто Лісабон з червоними дахами будинків',
+            description: 'Тиждень у Лісабоні: прогулянки історичними районами Алфама та Байша, поїздка історичним трамваєм №28, день на узбережжі в Кашкайші, дегустація паштел-де-ната.'
+        },
+        {
+            id: 2,
+            destination: 'Кіото, Японія',
+            days: 12,
+            budget: 2400,
+            dates: '3–14 листопада 2026',
+            status: 'planned',
+            image: 'assets/img/kyoto.svg',
+            imageAlt: 'Традиційна брама-торії в Кіото на тлі гір',
+            description: 'Осіннє листя, храми Фушімі-Інарі та Кінкаку-джі.'
+        },
+        {
+            id: 3,
+            destination: 'Тбілісі, Грузія',
+            days: 8,
+            budget: 650,
+            dates: '2–9 вересня 2026',
+            status: 'ongoing',
+            image: 'assets/img/tbilisi.svg',
+            imageAlt: 'Панорама старого Тбілісі з фунікулером',
+            description: 'Сірчані бані, вулиця Шардені, поїздка до Казбегі.'
+        }
+    ];
+}
+
+// Читає подорожі з localStorage; якщо даних немає або вони пошкоджені, повертає початковий набір
+function loadTrips() {
+    try {
+        const raw = localStorage.getItem(TRIPS_LS_KEY);
+        const parsed = raw ? JSON.parse(raw) : null;
+
+        if (Array.isArray(parsed) && parsed.length > 0) {
+            return parsed;
+        }
+    } catch (error) {
+        console.error('Не вдалося прочитати подорожі з localStorage:', error);
+    }
+
+    return getDefaultTrips();
+}
+
+// Зберігає масив подорожей у localStorage після змін
+function saveTrips(list) {
+    try {
+        localStorage.setItem(TRIPS_LS_KEY, JSON.stringify(list));
+    } catch (error) {
+        console.error('Не вдалося зберегти подорожі в localStorage:', error);
+    }
+}
+
+const store = Vue.reactive({ trips: loadTrips() });
 
 // Компонент мітки статусу: отримує ключ статусу через props і показує іконку з текстом
 const StatusBadge = {
@@ -34,7 +120,6 @@ const TripCard = {
         status: String,
         image: String,
         imageAlt: String,
-        selected: Boolean,
         budgetLimit: Number
     },
     emits: ['select'],
@@ -47,7 +132,7 @@ const TripCard = {
         }
     },
     template: `
-        <article class="trip-card" :class="[category, { selected: selected }]"
+        <article class="trip-card" :class="category"
                  :data-trip-id="id" :data-cost-per-day="Math.round(costPerDay)" @click="$emit('select', id)">
             <img v-if="image" class="trip-card__image" :src="image" :alt="imageAlt">
             <div class="trip-card__body">
@@ -56,291 +141,35 @@ const TripCard = {
                 <p class="trip-card__dates">{{ dates }}</p>
                 <p>{{ days }} днів, {{ budget }} грн</p>
                 <p class="trip-card__cost">Вартість на день: {{ Math.round(costPerDay) }} грн</p>
-                <a class="view-details-link" href="#details">Переглянути деталі</a>
+                <a class="view-details-link" :href="'#/trip/' + id" @click.prevent>Переглянути деталі</a>
             </div>
         </article>`
 };
 
-// Кореневий застосунок: ручне виведення списку функцією renderTrips із практичної №7 замінено компонентом TripCard (v-for), а масив подорожей тепер лежить у реактивному стані data()
-Vue.createApp({
-    components: { TripCard, StatusBadge },
-    data() {
-        return {
-            trips: [
-                {
-                    id: 1,
-                    destination: 'Лісабон, Португалія',
-                    days: 8,
-                    budget: 810,
-                    dates: '12–19 червня 2026',
-                    status: 'completed',
-                    image: 'assets/img/lisbon.svg',
-                    imageAlt: 'Краєвид на місто Лісабон з червоними дахами будинків',
-                    description: 'Тиждень у Лісабоні: прогулянки історичними районами Алфама та Байша, поїздка історичним трамваєм №28, день на узбережжі в Кашкайші, дегустація паштел-де-ната.'
-                },
-                {
-                    id: 2,
-                    destination: 'Кіото, Японія',
-                    days: 12,
-                    budget: 2400,
-                    dates: '3–14 листопада 2026',
-                    status: 'planned',
-                    image: 'assets/img/kyoto.svg',
-                    imageAlt: 'Традиційна брама-торії в Кіото на тлі гір',
-                    description: 'Осіннє листя, храми Фушімі-Інарі та Кінкаку-джі.'
-                },
-                {
-                    id: 3,
-                    destination: 'Тбілісі, Грузія',
-                    days: 8,
-                    budget: 650,
-                    dates: '2–9 вересня 2026',
-                    status: 'ongoing',
-                    image: 'assets/img/tbilisi.svg',
-                    imageAlt: 'Панорама старого Тбілісі з фунікулером',
-                    description: 'Сірчані бані, вулиця Шардені, поїздка до Казбегі.'
-                }
-            ],
-            budgetLimit: 1000,
-            minCostPerDay: 50,
-            selectedTripId: 1,
-            form: {
-                destination: '',
-                days: '',
-                budget: ''
-            }
-        };
-    },
-    computed: {
-        selectedTrip() {
-            return this.trips.find(trip => trip.id === this.selectedTripId) || null;
-        },
-        selectedCostPerDay() {
-            return this.selectedTrip ? Math.round(this.selectedTrip.budget / this.selectedTrip.days) : 0;
-        },
-        costHint() {
-            const days = Number(this.form.days);
-            const budget = Number(this.form.budget);
+// Створює мітку статусу подорожі з іконкою та текстом (звичайний DOM для сторінок без Vue)
+function createStatusBadge(statusKey) {
+    const label = STATUS_LABELS[statusKey];
+    const badge = document.createElement('span');
+    const icon = document.createElement('span');
 
-            if (this.form.days === '' || this.form.budget === '' || days < 1 || budget < 0) {
-                return null;
-            }
+    badge.classList.add('status', `status--${statusKey}`);
+    icon.textContent = label.icon;
+    icon.setAttribute('aria-hidden', 'true');
+    badge.append(icon, ` ${label.text}`);
 
-            const perDay = Math.round(budget / days);
-
-            if (perDay < this.minCostPerDay) {
-                return {
-                    text: `Бюджет на день: ${perDay} грн. Це менше за ${this.minCostPerDay} грн, сума може бути замалою`,
-                    warning: true
-                };
-            }
-
-            return { text: `Бюджет на день: ${perDay} грн`, warning: false };
-        }
-    },
-    methods: {
-        // Обробляє подію select від компонента TripCard: запам'ятовує обрану подорож, а деталі оновлюються автоматично
-        selectTrip(id) {
-            this.selectedTripId = id;
-        },
-        // Скидає власне повідомлення про помилку на полі напрямку під час введення
-        clearDestinationError() {
-            this.$refs.destinationInput.setCustomValidity('');
-        },
-        // Обробляє надсилання форми: перевіряє напрямок, додає подорож у реактивний масив (список оновиться сам) і очищає поля
-        addTrip() {
-            const destination = this.form.destination.trim();
-
-            if (destination === '') {
-                const input = this.$refs.destinationInput;
-                input.setCustomValidity('Вкажіть назву напрямку');
-                input.reportValidity();
-                return;
-            }
-
-            const nextId = Math.max(...this.trips.map(trip => trip.id)) + 1;
-
-            this.trips.push({
-                id: nextId,
-                destination,
-                days: this.form.days,
-                budget: this.form.budget,
-                dates: 'Дати уточнюються',
-                status: 'planned',
-                image: '',
-                imageAlt: '',
-                description: 'Опис ще не додано'
-            });
-
-            this.form.destination = '';
-            this.form.days = '';
-            this.form.budget = '';
-        }
-    }
-}).mount('#app');
-
-const COUNTRY_API_URL = 'https://restcountries.com/v3.1/name/';
-
-const countryForm = document.querySelector('#country-form');
-const countryInput = document.querySelector('#country-input');
-const countrySearchButton = document.querySelector('#country-search-button');
-const countryRefreshButton = document.querySelector('#country-refresh-button');
-const countryStatus = document.querySelector('#country-status');
-const countryList = document.querySelector('#country-list');
-
-let lastCountryQuery = countryInput.value.trim();
-
-// Вмикає або вимикає стан завантаження: показує текст і блокує кнопки на час запиту
-function setCountryLoading(isLoading) {
-    countrySearchButton.disabled = isLoading;
-    countryRefreshButton.disabled = isLoading;
-
-    if (isLoading) {
-        countryStatus.classList.remove('error');
-        countryStatus.textContent = 'Завантаження…';
-    }
+    return badge;
 }
 
-// Виводить користувачу зрозуміле повідомлення про помилку в окремий елемент
-function showCountryError(message) {
-    countryStatus.textContent = message;
-    countryStatus.classList.add('error');
+// Створює рядок деталей виду «Назва: значення» з виділеною назвою
+function createDetailRow(label, value) {
+    const row = document.createElement('p');
+    const name = document.createElement('strong');
+
+    name.textContent = label;
+    row.append(name, ` ${value}`);
+
+    return row;
 }
-
-/**
- * @typedef {Object} Country
- * @property {{common: string}} name
- * @property {string[]} [capital]
- * @property {number} [population]
- * @property {{png: string}} flags
- */
-
-/**
- * Виводить знайдені країни на сторінку: очищає контейнер і створює картку з прапором, назвою, столицею та населенням
- * @param {Country[]} list
- */
-function renderCountries(list) {
-    countryList.innerHTML = '';
-
-    list.forEach(country => {
-        const card = document.createElement('article');
-        const flag = document.createElement('img');
-        const body = document.createElement('div');
-        const title = document.createElement('h3');
-        const capital = document.createElement('p');
-        const population = document.createElement('p');
-
-        const capitalText = Array.isArray(country.capital) && country.capital.length > 0
-            ? country.capital.join(', ')
-            : 'немає даних';
-
-        const populationText = typeof country.population === 'number'
-            ? `${country.population.toLocaleString('uk-UA')} осіб`
-            : 'немає даних';
-
-        card.classList.add('country-card');
-
-        flag.classList.add('country-card__flag');
-        flag.src = country.flags.png;
-        flag.alt = `Прапор країни ${country.name.common}`;
-
-        body.classList.add('country-card__body');
-
-        title.textContent = country.name.common;
-        capital.textContent = `Столиця: ${capitalText}`;
-        population.textContent = `Населення: ${populationText}`;
-
-        body.append(title, capital, population);
-        card.append(flag, body);
-        countryList.append(card);
-    });
-}
-
-// Виконує запит до REST Countries API (https://restcountries.com/v3.1/name/), перевіряє статус відповіді та повертає масив країн
-async function fetchCountries(query) {
-    const response = await fetch(`${COUNTRY_API_URL}${encodeURIComponent(query)}`);
-
-    if (!response.ok) {
-        const error = new Error(`Сервер відповів кодом ${response.status}`);
-        error.status = response.status;
-        throw error;
-    }
-
-    const data = await response.json();
-
-    if (!Array.isArray(data) || data.length === 0) {
-        const error = new Error('Порожня відповідь сервера');
-        error.status = 404;
-        throw error;
-    }
-
-    return data;
-}
-
-// Асинхронно завантажує дані про країну з REST Countries API (https://restcountries.com) і виводить їх на сторінку з обробкою помилок
-async function loadCountry(query) {
-    setCountryLoading(true);
-
-    try {
-        const countries = await fetchCountries(query);
-
-        renderCountries(countries);
-        countryStatus.textContent = `Знайдено країн: ${countries.length}`;
-    } catch (error) {
-        renderCountries([]);
-
-        if (error.status === 404) {
-            showCountryError('Країну не знайдено, перевірте написання');
-        } else {
-            showCountryError('Не вдалося завантажити дані. Спробуйте пізніше.');
-        }
-
-        console.error(error);
-    } finally {
-        setCountryLoading(false);
-    }
-}
-
-// Обробник надсилання форми пошуку: скасовує перезавантаження й запускає запит за введеною назвою
-countryForm.addEventListener('submit', event => {
-    event.preventDefault();
-
-    const query = countryInput.value.trim();
-
-    if (query === '') {
-        showCountryError('Введіть назву країни');
-        return;
-    }
-
-    lastCountryQuery = query;
-    void loadCountry(query);
-});
-
-// Обробник кнопки «Оновити»: повторює останній запит без перезавантаження сторінки
-countryRefreshButton.addEventListener('click', () => {
-    void loadCountry(lastCountryQuery);
-});
-
-void loadCountry(lastCountryQuery);
-
-const STOPS_LS_KEY = 'tripStops';
-const STOPS_MIGRATED_KEY = 'tripStopsMigrated';
-const DB_NAME = 'TripPlannerDB';
-const DB_VERSION = 1;
-const STORE_NAME = 'tripStops';
-
-const stopForm = document.querySelector('#stop-form');
-const stopCountryInput = document.querySelector('#stop-country-input');
-const stopCityInput = document.querySelector('#stop-city-input');
-const stopFromInput = document.querySelector('#stop-from-input');
-const stopToInput = document.querySelector('#stop-to-input');
-const stopNotesInput = document.querySelector('#stop-notes-input');
-const stopsStatus = document.querySelector('#stops-status');
-const stopsList = document.querySelector('#stops-list');
-
-let stops = [];
-let storageMode = 'indexeddb';
-let dbPromise = null;
 
 // Зберігає масив пунктів маршруту в localStorage у вигляді JSON-рядка
 function saveToLocalStorage(items) {
@@ -452,8 +281,24 @@ async function migrateFromLocalStorage() {
     localStorage.setItem(STOPS_MIGRATED_KEY, 'true');
 }
 
+
+let stops = [];
+let storageMode = 'indexeddb';
+let dbPromise = null;
+let stopsList = null;
+let stopsStatus = null;
+
+// Повертає пункти маршруту однієї подорожі
+function getTripStops(tripId) {
+    return stops.filter(stop => stop.tripId === tripId);
+}
+
 // Показує повідомлення користувачу під формою маршруту; помилки підсвічуються кольором
 function showStopsMessage(message, isError) {
+    if (stopsStatus === null) {
+        return;
+    }
+
     stopsStatus.textContent = message;
     stopsStatus.classList.toggle('error', isError);
 }
@@ -463,7 +308,7 @@ function formatStopDate(isoDate) {
     return new Date(isoDate).toLocaleDateString('uk-UA', { timeZone: 'UTC' });
 }
 
-// Виводить пункти маршруту на сторінку, відсортовані за датою початку, або повідомлення про порожній список
+// Виводить пункти поточної подорожі на сторінку, відсортовані за датою початку, або повідомлення про порожній список
 function renderStops(list) {
     stopsList.innerHTML = '';
 
@@ -482,6 +327,7 @@ function renderStops(list) {
         const card = document.createElement('article');
         const info = document.createElement('div');
         const title = document.createElement('h3');
+        const link = document.createElement('a');
         const dates = document.createElement('p');
         const deleteButton = document.createElement('button');
 
@@ -490,7 +336,10 @@ function renderStops(list) {
 
         info.classList.add('stop-card__info');
 
-        title.textContent = `${stop.city}, ${stop.country}`;
+        link.href = `#/trip/${stop.tripId}/stop/${stop.id}`;
+        link.setAttribute('data-link', '');
+        link.textContent = `${stop.city}, ${stop.country}`;
+        title.append(link);
 
         dates.classList.add('stop-card__dates');
         dates.textContent = `${formatStopDate(stop.dateFrom)} – ${formatStopDate(stop.dateTo)}`;
@@ -516,15 +365,35 @@ function renderStops(list) {
 }
 
 // Перевіряє, що дата завершення не раніша за дату початку, і виставляє власне повідомлення валідації
-function validateStopDates() {
-    if (stopFromInput.value !== '' && stopToInput.value !== '' && stopToInput.value < stopFromInput.value) {
-        stopToInput.setCustomValidity('Дата завершення не може бути раніше за дату початку');
+function validateStopDates(form) {
+    const from = form.elements.dateFrom;
+    const to = form.elements.dateTo;
+
+    if (from.value !== '' && to.value !== '' && to.value < from.value) {
+        to.setCustomValidity('Дата завершення не може бути раніше за дату початку');
     } else {
-        stopToInput.setCustomValidity('');
+        to.setCustomValidity('');
     }
 }
 
-// Початкове завантаження: відкриває IndexedDB, виконує міграцію й читає дані; якщо база недоступна, повідомляє про це й працює через localStorage
+// Призначає пунктам без tripId першу подорож (для даних, збережених у практичній №11), щоб вони з'явилися в маршруті
+async function assignDefaultTrip() {
+    for (const stop of stops) {
+        if (stop.tripId === undefined) {
+            stop.tripId = DEFAULT_TRIP_ID;
+
+            if (storageMode === 'indexeddb') {
+                await updateItem(stop);
+            }
+        }
+    }
+
+    if (storageMode === 'localstorage') {
+        saveToLocalStorage(stops);
+    }
+}
+
+// Початкове завантаження: відкриває IndexedDB, виконує міграцію й читає дані; якщо база недоступна, працює через localStorage
 async function initStops() {
     try {
         await openDB();
@@ -535,27 +404,29 @@ async function initStops() {
         console.error(error);
         storageMode = 'localstorage';
         stops = loadFromLocalStorage();
-        showStopsMessage('IndexedDB недоступна (можливо, приватний режим). Пункти зберігаються тимчасово в localStorage.', true);
     }
 
-    renderStops(stops);
+    try {
+        await assignDefaultTrip();
+    } catch (error) {
+        console.error(error);
+    }
 }
 
-// Обробники input на датах: перевіряють правильність періоду пункту маршруту
-stopFromInput.addEventListener('input', validateStopDates);
-stopToInput.addEventListener('input', validateStopDates);
-
-// Обробник надсилання форми: збирає пункт маршруту, зберігає його (IndexedDB або localStorage) і перемальовує список
-stopForm.addEventListener('submit', async event => {
+// Обробник надсилання форми пункту: збирає пункт для поточної подорожі, зберігає його (IndexedDB або localStorage) і перемальовує список
+async function handleStopSubmit(event) {
     event.preventDefault();
 
+    const form = event.currentTarget;
+    const tripId = currentTripId;
     const stop = {
         id: Date.now(),
-        country: stopCountryInput.value.trim(),
-        city: stopCityInput.value.trim(),
-        dateFrom: stopFromInput.value,
-        dateTo: stopToInput.value,
-        notes: stopNotesInput.value.trim()
+        tripId,
+        country: form.elements.country.value.trim(),
+        city: form.elements.city.value.trim(),
+        dateFrom: form.elements.dateFrom.value,
+        dateTo: form.elements.dateTo.value,
+        notes: form.elements.notes.value.trim()
     };
 
     if (stop.country === '' || stop.city === '') {
@@ -572,17 +443,21 @@ stopForm.addEventListener('submit', async event => {
             saveToLocalStorage(stops);
         }
 
-        renderStops(stops);
-        stopForm.reset();
+        if (!document.body.contains(stopsList)) {
+            return;
+        }
+
+        renderStops(getTripStops(currentTripId));
+        form.reset();
         showStopsMessage('', false);
     } catch (error) {
         console.error(error);
         showStopsMessage('Не вдалося зберегти пункт маршруту. Спробуйте ще раз.', true);
     }
-});
+}
 
 // Обробник події click на кнопці «Видалити» (делегування на контейнер): видаляє пункт зі сховища й оновлює список
-stopsList.addEventListener('click', async event => {
+async function handleStopDelete(event) {
     const button = event.target.closest('.stop-card__delete');
 
     if (button === null) {
@@ -600,13 +475,17 @@ stopsList.addEventListener('click', async event => {
             saveToLocalStorage(stops);
         }
 
-        renderStops(stops);
+        if (!document.body.contains(stopsList)) {
+            return;
+        }
+
+        renderStops(getTripStops(currentTripId));
         showStopsMessage('', false);
     } catch (error) {
         console.error(error);
         showStopsMessage('Не вдалося видалити пункт маршруту. Спробуйте ще раз.', true);
     }
-});
+}
 
 const ROUTE_SEGMENT_MS = 900;
 const ROUTE_PADDING = 70;
@@ -621,10 +500,8 @@ const ROUTE_COLORS = {
     white: '#ffffff'
 };
 
-const routeCanvas = document.querySelector('#route-canvas');
-const routeCtx = routeCanvas.getContext('2d');
-const routeReplayButton = document.querySelector('#route-replay-button');
-
+let routeCanvas = null;
+let routeCtx = null;
 let routePoints = [];
 let routeStartTime = null;
 let routeAnimationId = null;
@@ -792,16 +669,21 @@ function animateRoute(timestamp) {
     }
 }
 
+// Зупиняє цикл анімації карти, якщо він ще виконується
+function stopRouteAnimation() {
+    if (routeAnimationId !== null) {
+        cancelAnimationFrame(routeAnimationId);
+        routeAnimationId = null;
+    }
+}
+
 // Запускає анімацію маршруту для переданих пунктів: зупиняє попередній цикл, перераховує точки й починає малювання заново
 function startRouteAnimation(sortedList) {
     if (routeCtx === null) {
         return;
     }
 
-    if (routeAnimationId !== null) {
-        cancelAnimationFrame(routeAnimationId);
-        routeAnimationId = null;
-    }
+    stopRouteAnimation();
 
     routePoints = calcRoutePoints(sortedList);
     routeStartTime = null;
@@ -814,9 +696,481 @@ function startRouteAnimation(sortedList) {
     routeAnimationId = requestAnimationFrame(animateRoute);
 }
 
-// Обробник кнопки «Прокласти маршрут»: запускає анімацію наново для поточних пунктів
-routeReplayButton.addEventListener('click', () => {
-    startRouteAnimation(getSortedStops(stops));
+const COUNTRY_API_URL = 'https://restcountries.com/v3.1/name/';
+
+let countryInput = null;
+let countrySearchButton = null;
+let countryRefreshButton = null;
+let countryStatus = null;
+let countryList = null;
+let lastCountryQuery = 'Portugal';
+
+// Вмикає або вимикає стан завантаження: показує текст і блокує кнопки на час запиту
+function setCountryLoading(isLoading) {
+    countrySearchButton.disabled = isLoading;
+    countryRefreshButton.disabled = isLoading;
+
+    if (isLoading) {
+        countryStatus.classList.remove('error');
+        countryStatus.textContent = 'Завантаження…';
+    }
+}
+
+// Виводить користувачу зрозуміле повідомлення про помилку в окремий елемент
+function showCountryError(message) {
+    countryStatus.textContent = message;
+    countryStatus.classList.add('error');
+}
+
+/**
+ * @typedef {Object} Country
+ * @property {{common: string}} name
+ * @property {string[]} [capital]
+ * @property {number} [population]
+ * @property {{png: string}} flags
+ */
+
+/**
+ * Виводить знайдені країни на сторінку: очищає контейнер і створює картку з прапором, назвою, столицею та населенням
+ * @param {Country[]} list
+ */
+function renderCountries(list) {
+    countryList.innerHTML = '';
+
+    list.forEach(country => {
+        const card = document.createElement('article');
+        const flag = document.createElement('img');
+        const body = document.createElement('div');
+        const title = document.createElement('h3');
+        const capital = document.createElement('p');
+        const population = document.createElement('p');
+
+        const capitalText = Array.isArray(country.capital) && country.capital.length > 0
+            ? country.capital.join(', ')
+            : 'немає даних';
+
+        const populationText = typeof country.population === 'number'
+            ? `${country.population.toLocaleString('uk-UA')} осіб`
+            : 'немає даних';
+
+        card.classList.add('country-card');
+
+        flag.classList.add('country-card__flag');
+        flag.src = country.flags.png;
+        flag.alt = `Прапор країни ${country.name.common}`;
+
+        body.classList.add('country-card__body');
+
+        title.textContent = country.name.common;
+        capital.textContent = `Столиця: ${capitalText}`;
+        population.textContent = `Населення: ${populationText}`;
+
+        body.append(title, capital, population);
+        card.append(flag, body);
+        countryList.append(card);
+    });
+}
+
+// Виконує запит до REST Countries API (https://restcountries.com/v3.1/name/), перевіряє статус відповіді та повертає масив країн
+async function fetchCountries(query) {
+    const response = await fetch(`${COUNTRY_API_URL}${encodeURIComponent(query)}`);
+
+    if (!response.ok) {
+        const error = new Error(`Сервер відповів кодом ${response.status}`);
+        error.status = response.status;
+        throw error;
+    }
+
+    const data = await response.json();
+
+    if (!Array.isArray(data) || data.length === 0) {
+        const error = new Error('Порожня відповідь сервера');
+        error.status = 404;
+        throw error;
+    }
+
+    return data;
+}
+
+// Асинхронно завантажує дані про країну з REST Countries API (https://restcountries.com) і виводить їх на сторінку з обробкою помилок
+async function loadCountry(query) {
+    setCountryLoading(true);
+
+    try {
+        const countries = await fetchCountries(query);
+
+        renderCountries(countries);
+        countryStatus.textContent = `Знайдено країн: ${countries.length}`;
+    } catch (error) {
+        renderCountries([]);
+
+        if (error.status === 404) {
+            showCountryError('Країну не знайдено, перевірте написання');
+        } else {
+            showCountryError('Не вдалося завантажити дані. Спробуйте пізніше.');
+        }
+
+        console.error(error);
+    } finally {
+        setCountryLoading(false);
+    }
+}
+
+// Повертає поточний шлях із частини адреси після символу # (наприклад, /trip/2) або «/», якщо ця частина порожня
+function getCurrentPath() {
+    return location.hash.slice(1) || '/';
+}
+
+// Клієнтська навігація: змінює хеш адреси (це викликає подію hashchange) або перемальовує сторінку, якщо шлях той самий
+function navigate(path) {
+    if (getCurrentPath() === path) {
+        render();
+    } else {
+        location.hash = path;
+    }
+}
+
+// Знаходить маршрут за шляхом: порівнює сегменти з патернами таблиці маршрутів і витягує значення параметрів (:id, :stopId)
+function matchRoute(path) {
+    const pathParts = path.split('/').filter(Boolean);
+
+    for (const route of routes) {
+        const routeParts = route.path.split('/').filter(Boolean);
+
+        if (routeParts.length !== pathParts.length) {
+            continue;
+        }
+
+        const params = {};
+        const isMatch = routeParts.every((part, i) => {
+            if (part.startsWith(':')) {
+                params[part.slice(1)] = pathParts[i];
+                return true;
+            }
+
+            return part === pathParts[i];
+        });
+
+        if (isMatch) {
+            return { view: route.view, params };
+        }
+    }
+
+    return null;
+}
+
+// Прибирає все, що належить попередній сторінці: зупиняє Vue-застосунок і анімацію карти, скидає посилання на її елементи
+function cleanupPage() {
+    if (currentApp !== null) {
+        currentApp.unmount();
+        currentApp = null;
+    }
+
+    stopRouteAnimation();
+    routeCanvas = null;
+    routeCtx = null;
+    stopsList = null;
+    stopsStatus = null;
+    currentTripId = null;
+}
+
+// Підсвічує в меню посилання поточного розділу
+function updateActiveNav(path) {
+    document.querySelectorAll('.site-nav a').forEach(link => {
+        const target = link.getAttribute('href').slice(1);
+        const isActive = target === '/' ? path === '/' || path.startsWith('/trip') : path.startsWith(target);
+
+        if (isActive) {
+            link.setAttribute('aria-current', 'page');
+        } else {
+            link.removeAttribute('aria-current');
+        }
+    });
+}
+
+// Сторінка «Не знайдено»: пояснює проблему й веде на головну (клієнтська навігація через data-link)
+function renderNotFoundPage(message) {
+    const section = document.createElement('section');
+    const title = document.createElement('h2');
+    const text = document.createElement('p');
+    const link = document.createElement('a');
+
+    title.textContent = message;
+    text.textContent = 'Перевірте адресу або поверніться до списку подорожей.';
+
+    link.href = '#/';
+    link.setAttribute('data-link', '');
+    link.textContent = 'На головну';
+
+    section.append(title, text, link);
+    pageContainer.innerHTML = '';
+    pageContainer.append(section);
+    document.title = `${message} | Планувальник подорожей`;
+}
+
+// Сторінка «/»: список подорожей і форма додавання; повністю виводиться Vue-застосунком, який монтується в контейнер сторінки
+function renderHomePage() {
+    pageContainer.innerHTML = document.querySelector('#tpl-home').innerHTML;
+    document.title = 'Мої подорожі | Планувальник подорожей';
+
+    currentApp = Vue.createApp({
+        components: { TripCard },
+        data() {
+            return {
+                trips: store.trips,
+                budgetLimit: 1000,
+                minCostPerDay: 50,
+                form: {
+                    destination: '',
+                    days: '',
+                    budget: ''
+                }
+            };
+        },
+        computed: {
+            costHint() {
+                const days = Number(this.form.days);
+                const budget = Number(this.form.budget);
+
+                if (this.form.days === '' || this.form.budget === '' || days < 1 || budget < 0) {
+                    return null;
+                }
+
+                const perDay = Math.round(budget / days);
+
+                if (perDay < this.minCostPerDay) {
+                    return {
+                        text: `Бюджет на день: ${perDay} грн. Це менше за ${this.minCostPerDay} грн, сума може бути замалою`,
+                        warning: true
+                    };
+                }
+
+                return { text: `Бюджет на день: ${perDay} грн`, warning: false };
+            }
+        },
+        methods: {
+            // Обробляє подію select від компонента TripCard: переходить на сторінку маршруту обраної подорожі
+            openTrip(id) {
+                navigate(`/trip/${id}`);
+            },
+            // Скидає власне повідомлення про помилку на полі напрямку під час введення
+            clearDestinationError() {
+                this.$refs.destinationInput.setCustomValidity('');
+            },
+            // Обробляє надсилання форми: перевіряє напрямок, додає подорож у реактивний масив, зберігає його в localStorage та очищає поля
+            addTrip() {
+                const destination = this.form.destination.trim();
+
+                if (destination === '') {
+                    const input = this.$refs.destinationInput;
+                    input.setCustomValidity('Вкажіть назву напрямку');
+                    input.reportValidity();
+                    return;
+                }
+
+                const nextId = Math.max(...this.trips.map(trip => trip.id)) + 1;
+
+                this.trips.push({
+                    id: nextId,
+                    destination,
+                    days: this.form.days,
+                    budget: this.form.budget,
+                    dates: 'Дати уточнюються',
+                    status: 'planned',
+                    image: '',
+                    imageAlt: '',
+                    description: 'Опис ще не додано'
+                });
+
+                saveTrips(this.trips);
+
+                this.form.destination = '';
+                this.form.days = '';
+                this.form.budget = '';
+            }
+        }
+    });
+
+    currentApp.mount(pageContainer);
+}
+
+// Виводить деталі подорожі на сторінці маршруту: зображення, статус, дати, тривалість, бюджет і опис
+function renderTripDetails(trip) {
+    const content = pageContainer.querySelector('#trip-details-content');
+    const statusRow = document.createElement('p');
+
+    pageContainer.querySelector('#trip-title').textContent = trip.destination;
+
+    if (trip.image) {
+        const image = document.createElement('img');
+        image.src = trip.image;
+        image.alt = trip.imageAlt;
+        content.append(image);
+    }
+
+    statusRow.append(createStatusBadge(trip.status));
+
+    content.append(
+        statusRow,
+        createDetailRow('Дати:', trip.dates),
+        createDetailRow('Тривалість:', `${trip.days} днів`),
+        createDetailRow('Бюджет:', `${trip.budget} грн`),
+        createDetailRow('Вартість на день:', `${Math.round(trip.budget / trip.days)} грн`),
+        createDetailRow('Опис:', trip.description)
+    );
+}
+
+// Сторінка «/trip/:id»: деталі подорожі та її пункти маршруту (форма, карта маршруту на Canvas, список зі сховища)
+function renderTripPage(params) {
+    const tripId = Number(params.id);
+    const trip = store.trips.find(item => item.id === tripId);
+
+    if (trip === undefined) {
+        renderNotFoundPage('Подорож не знайдено');
+        return;
+    }
+
+    pageContainer.innerHTML = document.querySelector('#tpl-trip').innerHTML;
+    document.title = `${trip.destination} | Планувальник подорожей`;
+    currentTripId = tripId;
+
+    renderTripDetails(trip);
+
+    const form = pageContainer.querySelector('#stop-form');
+
+    stopsList = pageContainer.querySelector('#stops-list');
+    stopsStatus = pageContainer.querySelector('#stops-status');
+    routeCanvas = pageContainer.querySelector('#route-canvas');
+    routeCtx = routeCanvas.getContext('2d');
+
+    form.addEventListener('submit', handleStopSubmit);
+    form.elements.dateFrom.addEventListener('input', () => validateStopDates(form));
+    form.elements.dateTo.addEventListener('input', () => validateStopDates(form));
+    stopsList.addEventListener('click', handleStopDelete);
+    pageContainer.querySelector('#route-replay-button').addEventListener('click', () => {
+        startRouteAnimation(getSortedStops(getTripStops(tripId)));
+    });
+
+    if (storageMode === 'localstorage') {
+        showStopsMessage('IndexedDB недоступна (можливо, приватний режим). Пункти зберігаються тимчасово в localStorage.', true);
+    }
+
+    renderStops(getTripStops(tripId));
+}
+
+// Сторінка «/trip/:id/stop/:stopId»: деталі одного пункту маршруту, який належить обраній подорожі
+function renderStopPage(params) {
+    const tripId = Number(params.id);
+    const stopId = Number(params.stopId);
+    const trip = store.trips.find(item => item.id === tripId);
+    const stop = stops.find(item => item.id === stopId && item.tripId === tripId);
+
+    if (trip === undefined) {
+        renderNotFoundPage('Подорож не знайдено');
+        return;
+    }
+
+    if (stop === undefined) {
+        renderNotFoundPage('Пункт маршруту не знайдено');
+        return;
+    }
+
+    pageContainer.innerHTML = document.querySelector('#tpl-stop').innerHTML;
+    document.title = `${stop.city} | Планувальник подорожей`;
+
+    pageContainer.querySelector('#stop-back-link').href = `#/trip/${tripId}`;
+    pageContainer.querySelector('#stop-title').textContent = `${stop.city}, ${stop.country}`;
+
+    pageContainer.querySelector('#stop-details-content').append(
+        createDetailRow('Подорож:', trip.destination),
+        createDetailRow('Країна:', stop.country),
+        createDetailRow('Місто:', stop.city),
+        createDetailRow('Дати:', `${formatStopDate(stop.dateFrom)} – ${formatStopDate(stop.dateTo)}`),
+        createDetailRow('Нотатки:', stop.notes || 'немає')
+    );
+}
+
+// Сторінка «/country»: пошук інформації про країну через REST Countries API (практична №9)
+function renderCountryPage() {
+    pageContainer.innerHTML = document.querySelector('#tpl-country').innerHTML;
+    document.title = 'Країна | Планувальник подорожей';
+
+    const form = pageContainer.querySelector('#country-form');
+
+    countryInput = pageContainer.querySelector('#country-input');
+    countrySearchButton = pageContainer.querySelector('#country-search-button');
+    countryRefreshButton = pageContainer.querySelector('#country-refresh-button');
+    countryStatus = pageContainer.querySelector('#country-status');
+    countryList = pageContainer.querySelector('#country-list');
+
+    countryInput.value = lastCountryQuery;
+
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+
+        const query = countryInput.value.trim();
+
+        if (query === '') {
+            showCountryError('Введіть назву країни');
+            return;
+        }
+
+        lastCountryQuery = query;
+        void loadCountry(query);
+    });
+
+    countryRefreshButton.addEventListener('click', () => {
+        void loadCountry(lastCountryQuery);
+    });
+
+    void loadCountry(lastCountryQuery);
+}
+
+// Таблиця маршрутів застосунку: шлях (патерн із параметрами :id та :stopId) і view-функція, що виводить сторінку в контейнер
+const routes = [
+    { path: '/', view: renderHomePage },
+    { path: '/trip/:id', view: renderTripPage },
+    { path: '/trip/:id/stop/:stopId', view: renderStopPage },
+    { path: '/country', view: renderCountryPage }
+];
+
+// Головна функція роутера: визначає поточний шлях, прибирає попередню сторінку та викликає view-функцію знайденого маршруту (або сторінку 404)
+function render() {
+    const path = getCurrentPath();
+    const match = matchRoute(path);
+
+    cleanupPage();
+    window.scrollTo(0, 0);
+
+    if (match === null) {
+        renderNotFoundPage('Сторінку не знайдено');
+    } else {
+        match.view(match.params);
+    }
+
+    updateActiveNav(path);
+}
+
+// Перехоплює клацання по посиланнях із data-link і замінює звичайний перехід клієнтською навігацією
+document.addEventListener('click', event => {
+    const link = event.target.closest('a[data-link]');
+
+    if (link === null) {
+        return;
+    }
+
+    event.preventDefault();
+    navigate(link.getAttribute('href').slice(1));
 });
 
-void initStops();
+// Запуск застосунку: завантажує дані зі сховищ, підписується на подію hashchange (кнопки «назад» і «вперед») і виводить першу сторінку
+async function startApp() {
+    pageContainer.innerHTML = '<p class="page-message">Завантаження…</p>';
+
+    await initStops();
+
+    window.addEventListener('hashchange', render);
+    render();
+}
+
+void startApp();

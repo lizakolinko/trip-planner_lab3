@@ -444,14 +444,6 @@ section h3 {
     font-size: var(--fs-sm);
 }
 
-[v-cloak] {
-    display: none;
-}
-
-#app > section:last-child {
-    margin-bottom: 1.5rem;
-}
-
 .trip-card__cost {
     font-weight: 700;
     color: var(--ocean);
@@ -551,6 +543,30 @@ section h3 {
     background: var(--sky);
     border: 1px solid var(--line);
     border-radius: 12px;
+}
+
+.site-nav a[aria-current="page"] {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.breadcrumbs {
+    margin: 0 0 1rem 0;
+    font-weight: 600;
+}
+
+.page-message {
+    margin: 0;
+    color: var(--muted);
+}
+
+.stop-card__info h3 a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.stop-card__info h3 a:hover {
+    text-decoration: underline;
 }
 
 @media (min-width: 600px) {

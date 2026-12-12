@@ -16,117 +16,13 @@
 <header class="site-header">
     <h1>Планувальник подорожей</h1>
     <nav class="site-nav">
-        <a href="#trips">Мої подорожі</a>
-        <a href="#details">Деталі подорожі</a>
-        <a href="#country">Країна</a>
+        <a href="#/" data-link>Мої подорожі</a>
+        <a href="#/country" data-link>Країна</a>
     </nav>
 </header>
 
 <div class="layout">
-    <main>
-        <div id="app" v-cloak>
-            <section id="trips">
-                <h2>Мої подорожі</h2>
-
-                <h3>Додати нову подорож</h3>
-                <form class="trip-form" id="trip-form" action="#" method="post" @submit.prevent="addTrip">
-                    <div class="form-row">
-                        <label for="destination-input">Напрямок</label>
-                        <input type="text" id="destination-input" name="destination" placeholder="Наприклад, Лісабон"
-                               ref="destinationInput" v-model="form.destination" @input="clearDestinationError" required>
-                    </div>
-                    <div class="form-row">
-                        <label for="days-input">Кількість днів</label>
-                        <input type="number" id="days-input" name="days" min="1" step="1" placeholder="Наприклад, 7"
-                               v-model.number="form.days" required>
-                    </div>
-                    <div class="form-row">
-                        <label for="budget-input">Бюджет, грн</label>
-                        <input type="number" id="budget-input" name="budget" min="0" placeholder="Наприклад, 900"
-                               v-model.number="form.budget" required>
-                    </div>
-                    <p class="cost-hint" id="cost-hint" :class="{ warning: costHint && costHint.warning }" aria-live="polite">{{ costHint ? costHint.text : '' }}</p>
-                    <button type="submit">Додати подорож</button>
-                </form>
-
-                <p class="trips-count" id="trips-count">Кількість подорожей: {{ trips.length }}</p>
-
-                <div class="trip-list" id="trips-list">
-                    <trip-card v-for="trip in trips" :key="trip.id"
-                               :id="trip.id" :destination="trip.destination" :days="trip.days" :budget="trip.budget"
-                               :dates="trip.dates" :status="trip.status" :image="trip.image" :image-alt="trip.imageAlt"
-                               :selected="trip.id === selectedTripId" :budget-limit="budgetLimit" @select="selectTrip"></trip-card>
-                </div>
-            </section>
-
-            <section id="details">
-                <h2>Деталі обраної подорожі</h2>
-                <div id="details-content" v-if="selectedTrip">
-                    <img v-if="selectedTrip.image" :src="selectedTrip.image" :alt="selectedTrip.imageAlt">
-                    <p><status-badge :status="selectedTrip.status"></status-badge></p>
-                    <p><strong>Напрямок:</strong> {{ selectedTrip.destination }}</p>
-                    <p><strong>Дати:</strong> {{ selectedTrip.dates }}</p>
-                    <p><strong>Тривалість:</strong> {{ selectedTrip.days }} днів</p>
-                    <p><strong>Бюджет:</strong> {{ selectedTrip.budget }} грн</p>
-                    <p><strong>Вартість на день:</strong> {{ selectedCostPerDay }} грн</p>
-                    <p><strong>Опис:</strong> {{ selectedTrip.description }}</p>
-                </div>
-            </section>
-        </div>
-
-        <section id="route">
-            <h2>Маршрут подорожі</h2>
-            <form class="trip-form" id="stop-form" action="#" method="post">
-                <div class="form-row">
-                    <label for="stop-country-input">Країна</label>
-                    <input type="text" id="stop-country-input" name="country" placeholder="Наприклад, Португалія" required>
-                </div>
-                <div class="form-row">
-                    <label for="stop-city-input">Місто</label>
-                    <input type="text" id="stop-city-input" name="city" placeholder="Наприклад, Лісабон" required>
-                </div>
-                <div class="form-row">
-                    <label for="stop-from-input">Дата початку</label>
-                    <input type="date" id="stop-from-input" name="dateFrom" required>
-                </div>
-                <div class="form-row">
-                    <label for="stop-to-input">Дата завершення</label>
-                    <input type="date" id="stop-to-input" name="dateTo" required>
-                </div>
-                <div class="form-row">
-                    <label for="stop-notes-input">Нотатки</label>
-                    <input type="text" id="stop-notes-input" name="notes" placeholder="Що не забути" maxlength="200">
-                </div>
-                <button type="submit">Додати пункт</button>
-            </form>
-            <p class="stops-status" id="stops-status" aria-live="polite"></p>
-            <div class="route-map">
-                <h3>Міні-карта маршруту</h3>
-                <canvas id="route-canvas" width="720" height="320" role="img"
-                        aria-label="Міні-карта маршруту: пункти подорожі, з'єднані лінією в порядку відвідування">
-                    Ваш браузер не підтримує елемент canvas.
-                </canvas>
-                <button type="button" id="route-replay-button">Прокласти маршрут</button>
-            </div>
-            <div class="stops-list" id="stops-list"></div>
-        </section>
-
-        <section id="country">
-            <h2>Інформація про країну</h2>
-            <form class="trip-form country-form" id="country-form" action="#" method="get">
-                <div class="form-row">
-                    <label for="country-input">Назва країни (англійською)</label>
-                    <input type="text" id="country-input" name="country" value="Portugal" placeholder="Наприклад, Japan" required>
-                </div>
-                <div class="country-actions">
-                    <button type="submit" id="country-search-button">Знайти</button>
-                    <button type="button" id="country-refresh-button">Оновити</button>
-                </div>
-            </form>
-            <p class="country-status" id="country-status" aria-live="polite"></p>
-            <div class="country-list" id="country-list"></div>
-        </section>
-    </main>
+    <main id="page"></main>
 
     <aside id="budget">
         <h2>Бюджет подорожі</h2>
@@ -150,8 +46,115 @@
 </div>
 
 <footer class="site-footer">
-    <p>Навчальний проєкт «Планувальник подорожей». Практична робота №12, ПВЗ, ФІОТ КПІ. &copy; 2026</p>
+    <p>Навчальний проєкт «Планувальник подорожей». Практична робота №13, ПВЗ, ФІОТ КПІ. &copy; 2026</p>
 </footer>
+
+<template id="tpl-home">
+    <section id="trips">
+        <h2>Мої подорожі</h2>
+
+        <h3>Додати нову подорож</h3>
+        <form class="trip-form" id="trip-form" action="#" method="post" @submit.prevent="addTrip">
+            <div class="form-row">
+                <label for="destination-input">Напрямок</label>
+                <input type="text" id="destination-input" name="destination" placeholder="Наприклад, Лісабон"
+                       ref="destinationInput" v-model="form.destination" @input="clearDestinationError" required>
+            </div>
+            <div class="form-row">
+                <label for="days-input">Кількість днів</label>
+                <input type="number" id="days-input" name="days" min="1" step="1" placeholder="Наприклад, 7"
+                       v-model.number="form.days" required>
+            </div>
+            <div class="form-row">
+                <label for="budget-input">Бюджет, грн</label>
+                <input type="number" id="budget-input" name="budget" min="0" placeholder="Наприклад, 900"
+                       v-model.number="form.budget" required>
+            </div>
+            <p class="cost-hint" id="cost-hint" :class="{ warning: costHint && costHint.warning }" aria-live="polite">{{ costHint ? costHint.text : '' }}</p>
+            <button type="submit">Додати подорож</button>
+        </form>
+
+        <p class="trips-count" id="trips-count">Кількість подорожей: {{ trips.length }}</p>
+
+        <div class="trip-list" id="trips-list">
+            <trip-card v-for="trip in trips" :key="trip.id"
+                       :id="trip.id" :destination="trip.destination" :days="trip.days" :budget="trip.budget"
+                       :dates="trip.dates" :status="trip.status" :image="trip.image" :image-alt="trip.imageAlt"
+                       :budget-limit="budgetLimit" @select="openTrip"></trip-card>
+        </div>
+    </section>
+</template>
+
+<template id="tpl-trip">
+    <section class="details" id="trip-details">
+        <p class="breadcrumbs"><a href="#/" data-link>← До списку подорожей</a></p>
+        <h2 id="trip-title"></h2>
+        <div id="trip-details-content"></div>
+    </section>
+
+    <section id="route">
+        <h2>Маршрут подорожі</h2>
+        <form class="trip-form" id="stop-form" action="#" method="post">
+            <div class="form-row">
+                <label for="stop-country-input">Країна</label>
+                <input type="text" id="stop-country-input" name="country" placeholder="Наприклад, Португалія" required>
+            </div>
+            <div class="form-row">
+                <label for="stop-city-input">Місто</label>
+                <input type="text" id="stop-city-input" name="city" placeholder="Наприклад, Лісабон" required>
+            </div>
+            <div class="form-row">
+                <label for="stop-from-input">Дата початку</label>
+                <input type="date" id="stop-from-input" name="dateFrom" required>
+            </div>
+            <div class="form-row">
+                <label for="stop-to-input">Дата завершення</label>
+                <input type="date" id="stop-to-input" name="dateTo" required>
+            </div>
+            <div class="form-row">
+                <label for="stop-notes-input">Нотатки</label>
+                <input type="text" id="stop-notes-input" name="notes" placeholder="Що не забути" maxlength="200">
+            </div>
+            <button type="submit">Додати пункт</button>
+        </form>
+        <p class="stops-status" id="stops-status" aria-live="polite"></p>
+        <div class="route-map">
+            <h3>Міні-карта маршруту</h3>
+            <canvas id="route-canvas" width="720" height="320" role="img"
+                    aria-label="Міні-карта маршруту: пункти подорожі, з'єднані лінією в порядку відвідування">
+                Ваш браузер не підтримує елемент canvas.
+            </canvas>
+            <button type="button" id="route-replay-button">Прокласти маршрут</button>
+        </div>
+        <div class="stops-list" id="stops-list"></div>
+    </section>
+</template>
+
+<template id="tpl-stop">
+    <section class="details" id="stop-details">
+        <p class="breadcrumbs"><a id="stop-back-link" href="#/" data-link>← До маршруту подорожі</a></p>
+        <h2 id="stop-title"></h2>
+        <div id="stop-details-content"></div>
+    </section>
+</template>
+
+<template id="tpl-country">
+    <section id="country">
+        <h2>Інформація про країну</h2>
+        <form class="trip-form country-form" id="country-form" action="#" method="get">
+            <div class="form-row">
+                <label for="country-input">Назва країни (англійською)</label>
+                <input type="text" id="country-input" name="country" value="Portugal" placeholder="Наприклад, Japan" required>
+            </div>
+            <div class="country-actions">
+                <button type="submit" id="country-search-button">Знайти</button>
+                <button type="button" id="country-refresh-button">Оновити</button>
+            </div>
+        </form>
+        <p class="country-status" id="country-status" aria-live="polite"></p>
+        <div class="country-list" id="country-list"></div>
+    </section>
+</template>
 
 <script src="js/app.js"></script>
 </body>
