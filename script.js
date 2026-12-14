@@ -696,14 +696,14 @@ function startRouteAnimation(sortedList) {
     routeAnimationId = requestAnimationFrame(animateRoute);
 }
 
-const COUNTRY_API_URL = 'https://restcountries.com/v3.1/name/';
+const COUNTRY_API_URL = '/api/countries';
 
 let countryInput = null;
 let countrySearchButton = null;
 let countryRefreshButton = null;
 let countryStatus = null;
 let countryList = null;
-let lastCountryQuery = 'Portugal';
+let lastCountryQuery = '';
 
 // Вмикає або вимикає стан завантаження: показує текст і блокує кнопки на час запиту
 function setCountryLoading(isLoading) {
@@ -724,6 +724,7 @@ function showCountryError(message) {
 
 /**
  * @typedef {Object} Country
+ * @property {string} [cca2]
  * @property {{common: string}} name
  * @property {string[]} [capital]
  * @property {number} [population]
@@ -744,6 +745,7 @@ function renderCountries(list) {
         const title = document.createElement('h3');
         const capital = document.createElement('p');
         const population = document.createElement('p');
+        const code = document.createElement('p');
 
         const capitalText = Array.isArray(country.capital) && country.capital.length > 0
             ? country.capital.join(', ')
@@ -762,37 +764,50 @@ function renderCountries(list) {
         body.classList.add('country-card__body');
 
         title.textContent = country.name.common;
+        code.textContent = `Код: ${country.cca2 || 'немає даних'}`;
         capital.textContent = `Столиця: ${capitalText}`;
         population.textContent = `Населення: ${populationText}`;
 
-        body.append(title, capital, population);
+        body.append(title, code, capital, population);
         card.append(flag, body);
         countryList.append(card);
     });
 }
 
-// Виконує запит до REST Countries API (https://restcountries.com/v3.1/name/), перевіряє статус відповіді та повертає масив країн
+// Виконує запит до локального сервера Node.js (/api/countries або /api/countries/:code), перевіряє статус і тип відповіді та повертає масив країн
 async function fetchCountries(query) {
-    const response = await fetch(`${COUNTRY_API_URL}${encodeURIComponent(query)}`);
+    const url = query === '' ? COUNTRY_API_URL : `${COUNTRY_API_URL}/${encodeURIComponent(query)}`;
+    const response = await fetch(url);
+    const isJson = (response.headers.get('Content-Type') || '').includes('application/json');
 
     if (!response.ok) {
         const error = new Error(`Сервер відповів кодом ${response.status}`);
         error.status = response.status;
+        error.fromApi = isJson;
+        throw error;
+    }
+
+    if (!isJson) {
+        const error = new Error('Сервер повернув не JSON');
+        error.status = response.status;
+        error.fromApi = false;
         throw error;
     }
 
     const data = await response.json();
+    const countries = Array.isArray(data) ? data : [data];
 
-    if (!Array.isArray(data) || data.length === 0) {
+    if (countries.length === 0) {
         const error = new Error('Порожня відповідь сервера');
         error.status = 404;
+        error.fromApi = true;
         throw error;
     }
 
-    return data;
+    return countries;
 }
 
-// Асинхронно завантажує дані про країну з REST Countries API (https://restcountries.com) і виводить їх на сторінку з обробкою помилок
+// Асинхронно завантажує дані про країни з локального сервера (практична №14) і виводить їх на сторінку з обробкою помилок
 async function loadCountry(query) {
     setCountryLoading(true);
 
@@ -804,10 +819,10 @@ async function loadCountry(query) {
     } catch (error) {
         renderCountries([]);
 
-        if (error.status === 404) {
+        if (error.status === 404 && error.fromApi) {
             showCountryError('Країну не знайдено, перевірте написання');
         } else {
-            showCountryError('Не вдалося завантажити дані. Спробуйте пізніше.');
+            showCountryError('Не вдалося завантажити дані. Запустіть локальний сервер (npm start у теці server) і спробуйте ще раз.');
         }
 
         console.error(error);
@@ -1090,7 +1105,7 @@ function renderStopPage(params) {
     );
 }
 
-// Сторінка «/country»: пошук інформації про країну через REST Countries API (практична №9)
+// Сторінка «/country»: список країн і пошук за кодом через локальний сервер Node.js (практична №14)
 function renderCountryPage() {
     pageContainer.innerHTML = document.querySelector('#tpl-country').innerHTML;
     document.title = 'Країна | Планувальник подорожей';
@@ -1108,15 +1123,8 @@ function renderCountryPage() {
     form.addEventListener('submit', event => {
         event.preventDefault();
 
-        const query = countryInput.value.trim();
-
-        if (query === '') {
-            showCountryError('Введіть назву країни');
-            return;
-        }
-
-        lastCountryQuery = query;
-        void loadCountry(query);
+        lastCountryQuery = countryInput.value.trim();
+        void loadCountry(lastCountryQuery);
     });
 
     countryRefreshButton.addEventListener('click', () => {
