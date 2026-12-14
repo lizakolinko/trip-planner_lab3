@@ -1,0 +1,74 @@
+[
+  {
+    "cca2": "PT",
+    "cca3": "PRT",
+    "name": { "common": "Portugal", "official": "Portuguese Republic" },
+    "capital": ["Lisbon"],
+    "region": "Europe",
+    "population": 10305564,
+    "flags": { "png": "https://flagcdn.com/w320/pt.png" }
+  },
+  {
+    "cca2": "ES",
+    "cca3": "ESP",
+    "name": { "common": "Spain", "official": "Kingdom of Spain" },
+    "capital": ["Madrid"],
+    "region": "Europe",
+    "population": 47351567,
+    "flags": { "png": "https://flagcdn.com/w320/es.png" }
+  },
+  {
+    "cca2": "FR",
+    "cca3": "FRA",
+    "name": { "common": "France", "official": "French Republic" },
+    "capital": ["Paris"],
+    "region": "Europe",
+    "population": 67391582,
+    "flags": { "png": "https://flagcdn.com/w320/fr.png" }
+  },
+  {
+    "cca2": "IT",
+    "cca3": "ITA",
+    "name": { "common": "Italy", "official": "Italian Republic" },
+    "capital": ["Rome"],
+    "region": "Europe",
+    "population": 59554023,
+    "flags": { "png": "https://flagcdn.com/w320/it.png" }
+  },
+  {
+    "cca2": "DE",
+    "cca3": "DEU",
+    "name": { "common": "Germany", "official": "Federal Republic of Germany" },
+    "capital": ["Berlin"],
+    "region": "Europe",
+    "population": 83240525,
+    "flags": { "png": "https://flagcdn.com/w320/de.png" }
+  },
+  {
+    "cca2": "JP",
+    "cca3": "JPN",
+    "name": { "common": "Japan", "official": "Japan" },
+    "capital": ["Tokyo"],
+    "region": "Asia",
+    "population": 125836021,
+    "flags": { "png": "https://flagcdn.com/w320/jp.png" }
+  },
+  {
+    "cca2": "GE",
+    "cca3": "GEO",
+    "name": { "common": "Georgia", "official": "Georgia" },
+    "capital": ["Tbilisi"],
+    "region": "Asia",
+    "population": 3714000,
+    "flags": { "png": "https://flagcdn.com/w320/ge.png" }
+  },
+  {
+    "cca2": "UA",
+    "cca3": "UKR",
+    "name": { "common": "Ukraine", "official": "Ukraine" },
+    "capital": ["Kyiv"],
+    "region": "Europe",
+    "population": 44134693,
+    "flags": { "png": "https://flagcdn.com/w320/ua.png" }
+  }
+]
